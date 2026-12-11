@@ -70,6 +70,29 @@ td.r, th.r { text-align: right; }
 tr.tot td { font-weight: 600; border-top: 1px solid var(--rule2); }
 .melhor-op { color: var(--ok); font-weight: 600; }
 
+/* planejamento reverso */
+.rv-grid { display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1150px) { .rv-grid { grid-template-columns: minmax(0, 1fr); } }
+.rv-pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.rv-ok { background: color-mix(in srgb, var(--ok) 14%, var(--sheet)); color: var(--ok); }
+.rv-wa { background: color-mix(in srgb, var(--warn) 18%, var(--sheet)); color: var(--warn); }
+.rv-da { background: color-mix(in srgb, var(--bad) 14%, var(--sheet)); color: var(--bad); }
+.rv-aviso { border: 1px solid var(--bad); background: color-mix(in srgb, var(--bad) 7%, var(--sheet)); border-radius: 8px; padding: 9px 12px; font-size: 13px; }
+.rv-duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1150px) { .rv-duas { grid-template-columns: minmax(0, 1fr); } }
+.rv-form { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.rv-form label, .rv-bloco { display: grid; gap: 3px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--mut); }
+.rv-form select, .rv-form input { text-transform: none; letter-spacing: 0; font-size: 13px; width: 100%; }
+.rv-ref { margin: 8px 0 0; font-size: 12.5px; background: var(--accent-soft); border-radius: 5px; padding: 5px 8px; }
+.rv-lob { overflow-x: auto; color: var(--ink); }
+.rv-cal { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+tr.rv-acotar td { background: color-mix(in srgb, #F0E442 30%, var(--sheet)); }
+tr.rv-novo td { background: var(--accent-soft); }
+.rv-link { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.rv-link code { font: 12.5px var(--f-mono); background: var(--bg); border: 1px solid var(--rule2); border-radius: 4px; padding: 4px 8px; word-break: break-all; }
+#reverso .kpis { margin: 10px 0 14px; }
+#reverso table.t td { vertical-align: middle; }
+
 /* alternativas */
 .alts { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin-bottom: 14px; }
 .alt { display: flex; flex-direction: column; gap: 2px; text-align: left; min-width: 170px; background: var(--sheet); border: 1px solid var(--rule2); border-radius: 6px; padding: 7px 12px; color: var(--ink); }
@@ -280,6 +303,7 @@ tr.rel-crit td { background: #fbe3df; } tr.rel-grp td { background: #2f6f5e; col
       <label for="estudoSel" class="mut">Estudo</label>
       <select id="estudoSel"></select>
       <button class="btn sm" id="novoEst">Novo</button>
+      <button class="btn sm" id="novoRev" title="Fundação e estrutura por quadra: parte das metas de término e calcula o que aumentar ou contratar">Planejamento reverso</button>
       <button class="btn sm" id="dupEst">Duplicar</button>
       <button class="btn sm" id="renEst">Renomear</button>
       <button class="btn sm" id="expEst" title="Estudo completo do simulador (.json)">Exportar .json</button>
@@ -308,6 +332,17 @@ tr.rel-crit td { background: #fbe3df; } tr.rel-grp td { background: #2f6f5e; col
     <div id="pVersoes"></div>
     <div class="kpis" id="pKpis"></div>
     <section class="panel" id="pConteudo"></section>
+  </section>
+  <section id="reverso" hidden>
+    <div class="abas" id="rAbas">
+      <button data-a="metas" class="on">Metas e resultado</button>
+      <button data-a="rend">Rendimentos</button>
+      <button data-a="quadras">Quadras e calendário</button>
+      <button data-a="custos">Cenários e custos</button>
+      <button data-a="dir">Link da diretoria</button>
+    </div>
+    <div class="kpis" id="rKpis"></div>
+    <div id="rConteudo"></div>
   </section>
   <div class="alts" id="alts"></div>
 
@@ -1058,6 +1093,7 @@ function coresFortes(e, forcar) {
 function abrir(e) {
   coresFortes(e, false);
   if (e.tipo === "plano") return abrirPlano(e);
+  if (e.tipo === "reverso") return abrirReverso(e);
   modoPlano(false);
   estudo = e; alts = e.alts; atual = 0;
   res = alts.map(calcular); render(); renderEstudos();
@@ -1072,7 +1108,7 @@ function renderEstudos() {
 let pronto = false;
 $("#estudoSel").onchange = e => { const x = lista.find(l => l.est.id === e.target.value); if (x) abrir(x.est); };
 $("#novoEst").onclick = () => { abrir({ id: id(), nome: "Novo estudo " + new Date().toLocaleDateString("pt-BR"), alts: [Object.assign(exemplo(), { nome: "Base" })] }); agendarSalvar(); };
-$("#dupEst").onclick = () => { const c = copia(estudo); c.id = id(); c.nome = estudo.nome + " (cópia)"; abrir(c); agendarSalvar(); };
+$("#dupEst").onclick = () => { const c = copia(estudo); c.id = id(); c.nome = estudo.nome + " (cópia)"; delete c.semente; if (c.tipo === "reverso") c.publicacao = null; abrir(c); agendarSalvar(); };
 $("#renEst").onclick = () => {
   const box = el("span", { class: "estudo" }, el("input", { id: "renNome", value: estudo.nome, style: "min-width:220px" }),
     el("button", { class: "btn sm pri", onclick: () => { const v = $("#renNome").value.trim(); if (v) { estudo.nome = v; agendarSalvar(); } box.remove(); renderEstudos(); } }, "ok"));
@@ -1090,7 +1126,7 @@ $("#expEst").onclick = () => {
 };
 $("#impEst").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const j = JSON.parse(await f.text()); if (j.tipo !== "plano" && !Array.isArray(j.alts)) throw new Error("arquivo sem alternativas"); j.id = id(); abrir(j); agendarSalvar(); }
+  try { const j = JSON.parse(await f.text()); if (j.tipo !== "plano" && j.tipo !== "reverso" && !Array.isArray(j.alts)) throw new Error("arquivo sem alternativas"); j.id = id(); abrir(j); agendarSalvar(); }
   catch (err) { status("não importou: " + err.message); }
   e.target.value = "";
 };
@@ -2081,6 +2117,7 @@ const nf = (v, c = 0) => (v || 0).toLocaleString("pt-BR", { maximumFractionDigit
 const fd = s => s ? fmt(new Date(s + "T00:00:00Z")) : "";
 const ddias = (a, b) => a && b ? Math.round((new Date(a) - new Date(b)) / 864e5) : null;
 function modoPlano(on) {
+  $("#reverso").hidden = true;
   $("#plano").hidden = !on;
   document.querySelector(".wrap > .grid").hidden = on; $("#alts").hidden = on;
   document.querySelector(".top > p").hidden = on;
@@ -2756,6 +2793,8 @@ document.querySelectorAll("#vis button").forEach(b => b.onclick = () => { vis = 
   pronto = true;
 })();
 </script>
+<script src="reverso-motor.js"></script>
+<script src="reverso-tela.js"></script>
 
 </body>
 </html>

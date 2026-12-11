@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Planejamento — visão da diretoria</title>
+<style>
+:root { --bg: #f3f4f1; --sheet: #fff; --ink: #1c2321; --ink2: #4d5753; --mut: #7b847f; --rule: #dde1dc; --rule2: #c6ccc6; --accent: #2f6f5e; --bad: #b3261e; --ok: #0062a8; --warn: #a86b00;
+  --f-disp: "IBM Plex Sans Condensed", "Arial Narrow", Arial, sans-serif; --f-body: "IBM Plex Sans", "Segoe UI", system-ui, Arial, sans-serif; --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--f-body); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 18px 20px 40px; }
+header.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; margin-bottom: 14px; }
+h1 { font: 700 22px var(--f-disp); margin: 0; }
+h2 { font: 600 16px var(--f-disp); margin: 0 0 8px; letter-spacing: .2px; }
+.mut { color: var(--mut); }
+.tag { font: 600 12px var(--f-body); background: var(--accent); color: #fff; border-radius: 4px; padding: 2px 8px; }
+.btn { margin-left: auto; border: 1px solid var(--rule2); background: var(--sheet); border-radius: 5px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); margin-bottom: 14px; }
+.kpi { padding: 10px 14px; border-right: 1px solid var(--rule); } .kpi:last-child { border-right: 0; }
+.kpi span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px; color: var(--mut); }
+.kpi b { font: 500 18px var(--f-mono); }
+.panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; break-inside: avoid; }
+.duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; } @media (max-width: 900px) { .duas { grid-template-columns: 1fr; } }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--mut); font-weight: 600; padding: 5px 8px; border-bottom: 1px solid var(--rule2); white-space: nowrap; }
+td { padding: 5px 8px; border-bottom: 1px solid var(--rule); } td.r, th.r { text-align: right; } td.n { font-family: var(--f-mono); }
+tr.vig td { background: #e3efe9; font-weight: 600; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ok { background: #dfeaf6; color: var(--ok); } .wa { background: #f6ead4; color: var(--warn); } .da { background: #f6dedc; color: var(--bad); }
+.lob { overflow-x: auto; }
+.msg { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 30px; text-align: center; }
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body { background: #fff; font-size: 11px; } .btn { display: none; } .wrap { max-width: none; padding: 0; }
+  .panel { border-color: #ccc; } .lob svg { min-width: 0 !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="msg mut">Carregando…</div></div>
+<script>
+"use strict";
+(async () => {
+  const app = document.getElementById("app");
+  const el = (tag, attrs = {}, ...filhos) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (v != null && v !== false) e.setAttribute(k, v); } for (const f of filhos.flat()) if (f != null) e.append(f.nodeType ? f : document.createTextNode(String(f))); return e; };
+  const fd = s => s ? new Date(s + "T00:00:00Z").toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "—";
+  const brl = v => v == null ? "a cotar" : "R$ " + (Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " mi" : Math.round(v).toLocaleString("pt-BR"));
+  const pill = (t, c) => el("span", { class: "pill " + c }, t);
+  let d;
+  try {
+    const r = await fetch(location.pathname.replace(/\/+$/, "") + "/dados.json", { cache: "no-store", credentials: "same-origin" });
+    if (!r.ok) throw new Error(r.status);
+    d = await r.json();
+  } catch { app.replaceChildren(el("div", { class: "msg" }, el("h2", {}, "Link indisponível"), el("p", { class: "mut" }, "Este link foi desligado ou ainda não foi publicado."))); return; }
+  // linha de balanço: SVG gerado pelo Planning Lab; só elementos de desenho passam
+  function svgSeguro(txt) {
+    const doc = new DOMParser().parseFromString(txt || "", "image/svg+xml"), raiz = doc.documentElement;
+    if (!raiz || raiz.nodeName !== "svg") return null;
+    const ok = new Set(["svg", "g", "rect", "line", "text", "title", "path", "polyline", "tspan"]);
+    (function limpa(n) {
+      for (const c of [...n.children]) {
+        if (!ok.has(c.nodeName)) { c.remove(); continue; }
+        for (const a of [...c.attributes]) if (/^on/i.test(a.name) || /href/i.test(a.name)) c.removeAttribute(a.name);
+        limpa(c);
+      }
+    })(raiz);
+    for (const a of [...raiz.attributes]) if (/^on/i.test(a.name)) raiz.removeAttribute(a.name);
+    return document.importNode(raiz, true);
+  }
+  const tab = (cab, linhas, rcols = []) => el("table", {}, el("thead", {}, el("tr", {}, cab.map((c, i) => el("th", { class: rcols.includes(i) ? "r" : "" }, c)))), el("tbody", {}, linhas));
+  document.title = d.titulo + " — diretoria";
+  app.replaceChildren(...[
+    el("header", { class: "top" }, el("h1", {}, d.titulo), el("span", { class: "tag" }, d.cenario),
+      el("span", { class: "mut" }, "Atualizado em " + new Date(d.publicado).toLocaleString("pt-BR") + " · somente leitura"),
+      (() => { const b = el("button", { class: "btn" }, "Baixar PDF"); b.onclick = () => print(); return b; })()),
+    el("div", { class: "kpis" }, d.kpis.map(k => el("div", { class: "kpi" }, el("span", {}, k.rot), el("b", {}, k.val)))),
+    el("section", { class: "panel" }, el("h2", {}, "Marcos por quadra"),
+      tab(["Quadra", "Infra e canteiro", "Estacas", "Início da montagem", "Fim da montagem", "Meta", "Situação"], d.marcos.map(m => el("tr", {},
+        el("td", {}, el("b", {}, m.quadra)), el("td", {}, m.infra), el("td", {}, m.estacas), el("td", { class: "n" }, m.inicio), el("td", { class: "n" }, el("b", {}, m.fim)), el("td", { class: "n" }, m.meta),
+        el("td", {}, !m.temMeta ? "" : m.ok ? pill("no prazo · +" + m.folga + " d", "ok") : pill("atrasa " + Math.abs(m.folga ?? 0) + " d", "da")))))),
+    el("div", { class: "duas" },
+      el("section", { class: "panel" }, el("h2", {}, "Decisões pendentes"),
+        d.decisoes.length ? tab(["Decisão", "Até", "Responsável"], d.decisoes.map(x => el("tr", {}, el("td", {}, x.t), el("td", { class: "n" }, fd(x.ate)), el("td", {}, x.dono || "")))) : el("p", { class: "mut" }, "Nenhuma.")),
+      el("section", { class: "panel" }, el("h2", {}, "O que aumentar ou contratar"),
+        tab(["Recurso", "Hoje", "Necessário", "Entrar até", "Situação"], d.necessidades.map(n => el("tr", {}, el("td", {}, n.rot), el("td", { class: "r n" }, n.hoje), el("td", { class: "r n" }, el("b", {}, n.nec)), el("td", { class: "n" }, n.entra), el("td", {}, pill(n.sit, n.cls)))), [1, 2]))),
+    el("section", { class: "panel" }, el("h2", {}, "Cenários avaliados"),
+      tab(["Cenário", "Recursos", "Término", "Metas"].concat(d.cenarios.some(c => c.custo != null) ? ["Custo adicional"] : []), d.cenarios.map(c => el("tr", { class: c.vigente ? "vig" : "" },
+        el("td", {}, c.nome + (c.vigente ? " (vigente)" : "")), el("td", { class: "mut" }, c.resumo), el("td", { class: "n" }, fd(c.fim)), el("td", {}, c.metas), c.custo != null ? el("td", { class: "r n" }, brl(c.custo)) : null)))),
+    el("section", { class: "panel" }, el("h2", {}, "Linha de balanço"), (() => { const b = el("div", { class: "lob" }); const s = svgSeguro(d.lob); if (s) b.append(s); return b; })()),
+    d.custos ? el("section", { class: "panel" }, el("h2", {}, "Custos do cenário"),
+      el("p", { class: "mut" }, "Custo adicional ao parque existente: " + brl(d.custos.adicional) + " · custo fixo das quadras em estrutura: " + brl(d.custos.fixo)),
+      tab(["Grupo", "Item", "Qtd", "Unidade", "Total"], d.custos.itens.map(x => el("tr", {}, el("td", { class: "mut" }, x.grupo), el("td", {}, x.rot), el("td", { class: "r n" }, (x.qtd || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })), el("td", { class: "mut" }, x.un), el("td", { class: "r n" }, brl(x.total)))), [2, 4])) : null,
+    el("p", { class: "mut", style: "font-size:12px" }, "Partida da simulação: " + fd(d.base) + ". Calendário de obra com feriados, férias coletivas e dias de chuva; fábrica de segunda a sexta.")
+  ].filter(Boolean));
+})();
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@ escondido do SIGEO (`/x/planninglab`), visível só para o e-mail liberado. Ver 
 
 ## Publicar
 ```bash
-cd tools/simulador && zip -q ../../planninglab_simulador.zip index.html manifest.webmanifest icone.svg
+cd tools/simulador && zip -q ../../planninglab_simulador.zip index.html manifest.webmanifest icone.svg reverso-motor.js reverso-tela.js diretoria.html sementes.json *.json
 # no Cloud Shell, com o zip e infra/publicar-planning-lab.sh:
 bash publicar-planning-lab.sh planninglab_simulador.zip      # mantém /x/planninglab
 ```
@@ -83,3 +83,19 @@ Cada atividade recebe uma especialidade (inferida pelo nome) e um número de equ
   torre, macroetapa e seções: linha de balanço, quadro pavimento × semana, pessoas por semana, equipes necessárias, sequência de
   execução, críticas e folgas (folga de cada etapa em cada pavimento, medida atrasando o item até mudar o término da torre),
   cronograma aberto por pavimento e quadro pavimento × etapa.
+
+## 11/12 — Planejamento reverso (estudo tipo `reverso`)
+Fundação e estrutura por quadra, de trás para frente: metas de fim da montagem por quadra → recursos necessários.
+- `reverso-motor.js` (`window.Reverso`): motor diário (infra/canteiro → bate-estaca ou hélice → radier → montagem com grua puxada
+  pela fábrica), calendário obra/fábrica (feriados, férias, chuva), busca reversa (recursos "livres" sobem até o teto pela
+  prioridade: menor custo, menos contratações ou menos gruas; depois enxuga), gargalo, sensibilidade (−10%) e custos.
+  Conferido com o estudo R13 (Python): R 21/11/2030, S1 01/12/2028, S2 15/10/2029, S3 11/10/2029 — iguais, com picos e estoque.
+- `reverso-tela.js`: abas Metas e resultado · Rendimentos · Quadras e calendário · Cenários e custos · Link da diretoria.
+- **Cenário de referência do Planning** (`estudo.ref`): escolhe um estudo do Planning Lab (simulador: alternativa → torre ›
+  etapa; planejamento completo: versão → atividade) e aplica as datas numa torre com data fixa (montagem início/fim ou liberação),
+  opcionalmente soma os feriados e usa o ritmo da etapa (pav/semana). Não altera o estudo de referência.
+- Custos (fase 2): critério do R13 — custo adicional ao parque existente (gruas e equipes acima de 11, mobilizações, Petry
+  R$ 12/m, guindaste da Guaracon, hélice E e L) + custo fixo das quadras em estrutura; itens sem preço ficam "a cotar".
+- Link da diretoria: `diretoria.html` + `publicacoes/{token}.json` no histórico privado; servido pelo SIGEO em
+  `{caminho}/d/{token}` (ver `docs/FERRAMENTA-PRIVADA.md`). Publicar de novo mantém o link; "Desligar link" apaga a publicação.
+- Semente: `Ecoparque_Quadras_Reverso_R01.json` (10 quadras, datas da QA do PDF de 08/12 e da QJ do .xml, cenários R, S1–S3).
