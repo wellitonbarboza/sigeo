@@ -65,4 +65,28 @@ public class AcessoPrivadoDadosTests
         Assert.True(AcessoPrivado.Imutavel("obras/x/versoes/v001/manifesto.json"));
         Assert.False(AcessoPrivado.Imutavel("obras/x/obra.json"));
     }
+
+    [Theory]
+    [InlineData(null, ModoLinkDiretoria.Link)]
+    [InlineData("", ModoLinkDiretoria.Link)]
+    [InlineData("link", ModoLinkDiretoria.Link)]
+    [InlineData("LOGIN", ModoLinkDiretoria.Login)]
+    [InlineData("off", ModoLinkDiretoria.Desligado)]
+    public void Modo_do_link_da_diretoria(string? valor, ModoLinkDiretoria esperado) =>
+        Assert.Equal(esperado, AcessoPrivado.ModoDiretoria(valor));
+
+    [Fact]
+    public void Link_da_diretoria_aceita_so_token_de_32_hexadecimais()
+    {
+        const string t = "0123456789abcdef0123456789abcdef";
+        Assert.Equal(new PublicacaoDiretoria(t, false), AcessoPrivado.LerPublicacao("/" + t));
+        Assert.Equal(new PublicacaoDiretoria(t, true), AcessoPrivado.LerPublicacao("/" + t + "/dados.json"));
+        Assert.Equal("publicacoes/" + t + ".json", AcessoPrivado.LerPublicacao("/" + t)!.Arquivo);
+        Assert.Null(AcessoPrivado.LerPublicacao(""));
+        Assert.Null(AcessoPrivado.LerPublicacao("/" + t.ToUpperInvariant()));
+        Assert.Null(AcessoPrivado.LerPublicacao("/" + t[..31]));
+        Assert.Null(AcessoPrivado.LerPublicacao("/" + t + "/../index.html"));
+        Assert.Null(AcessoPrivado.LerPublicacao("/" + t + "/outro.json"));
+        Assert.Null(AcessoPrivado.LerPublicacao("/../" + t));
+    }
 }

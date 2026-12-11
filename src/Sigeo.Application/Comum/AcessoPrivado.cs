@@ -1,4 +1,16 @@
+using System.Text.RegularExpressions;
+
 namespace Sigeo.Application.Comum;
+
+/// <summary>Como o link da diretoria abre: desligado, só com o link (sem login) ou com qualquer login do SIGEO.</summary>
+public enum ModoLinkDiretoria { Desligado, Link, Login }
+
+/// <summary>Endereço de uma publicação da diretoria: a página (Dados = false) ou o JSON dela (Dados = true).</summary>
+public sealed record PublicacaoDiretoria(string Token, bool Dados)
+{
+    /// <summary>Nome do arquivo no histórico privado do Planning Lab.</summary>
+    public string Arquivo => "publicacoes/" + Token + ".json";
+}
 
 /// <summary>
 /// Regras puras das ferramentas privadas (ex.: Planning Lab): caminho escondido, quem pode abrir e quais
@@ -63,4 +75,26 @@ public static class AcessoPrivado
 
     /// <summary>Versões enviadas são imutáveis: não podem ser regravadas nem apagadas.</summary>
     public static bool Imutavel(string nome) => nome.Split('/').Contains("versoes");
+
+    /// <summary>Valor de <c>PlanningLab:Diretoria</c>: "off" desliga, "login" exige login no SIGEO, o resto (padrão) abre só com o link.</summary>
+    public static ModoLinkDiretoria ModoDiretoria(string? valor) => (valor ?? "").Trim().ToLowerInvariant() switch
+    {
+        "off" or "desligado" or "nao" or "não" or "false" => ModoLinkDiretoria.Desligado,
+        "login" => ModoLinkDiretoria.Login,
+        _ => ModoLinkDiretoria.Link,
+    };
+
+    private static readonly Regex TokenValido = new("^[0-9a-f]{32}$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Link fixo da diretoria (somente leitura): "/{token}" é a página e "/{token}/dados.json" o conteúdo publicado.
+    /// O token tem 32 caracteres hexadecimais (128 bits, gerado no navegador). Qualquer outra coisa é nula.
+    /// </summary>
+    public static PublicacaoDiretoria? LerPublicacao(string? resto)
+    {
+        var partes = (resto ?? "").Trim('/').Split('/');
+        if (partes.Length is < 1 or > 2 || !TokenValido.IsMatch(partes[0])) return null;
+        if (partes.Length == 1) return new PublicacaoDiretoria(partes[0], false);
+        return partes[1] == "dados.json" ? new PublicacaoDiretoria(partes[0], true) : null;
+    }
 }

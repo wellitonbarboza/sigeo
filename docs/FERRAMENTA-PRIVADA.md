@@ -50,3 +50,18 @@ CAMINHO=/x/simulador bash publicar-planning-lab.sh simulador_publish.zip seu-ema
 ```
 
 Os estudos ficam no histórico privado (`planning-lab-dados/simulador/*.json`), pela mesma API (`api/dados`), visíveis só para o e-mail liberado. Sem servidor (arquivo aberto localmente), ficam no navegador.
+
+## Link fixo da diretoria (11/12/2026)
+
+Página somente leitura do planejamento reverso, publicada pelo dono do Planning Lab.
+
+| | |
+|---|---|
+| Endereço | `{caminho}/d/{token}` (página) e `{caminho}/d/{token}/dados.json` (conteúdo) |
+| Token | 32 hexadecimais (128 bits), gerado no navegador; o link não muda ao publicar de novo |
+| Conteúdo | `planning-lab-dados/publicacoes/{token}.json`, gravado pelo Planning Lab via `api/dados` (logado + e-mail liberado) |
+| Sem publicação | 404, igual a qualquer endereço inexistente (desligar = apagar o arquivo) |
+| Quem abre | `PlanningLab__Diretoria`: vazio ou `link` = qualquer pessoa com o link; `login` = qualquer login do SIGEO; `off` = desligado |
+| Cabeçalhos | `no-store`, `noindex`, `no-referrer`, `nosniff`, `X-Frame-Options: DENY`, CSP restrita (sem acesso a outros sites) |
+
+**Código.** `FerramentaPrivada.LinkDiretoriaAsync`; regras do token em `AcessoPrivado.LerPublicacao` / `ModoDiretoria` (testadas).

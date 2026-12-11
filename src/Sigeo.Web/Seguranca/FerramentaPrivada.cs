@@ -43,11 +43,19 @@ public static class FerramentaPrivada
             : new ArmazemPasta(cfg["PastaDados"] is { Length: > 0 } pastaD ? pastaD
                 : Path.Combine(app.Environment.ContentRootPath, "App_Data", "planning-lab-dados"));
 
+        var modoDiretoria = AcessoPrivado.ModoDiretoria(cfg["Diretoria"]);
+
         app.Use(async (ctx, next) =>
         {
             if (!ctx.Request.Path.StartsWithSegments(caminho, StringComparison.OrdinalIgnoreCase, out var resto))
             {
                 await next();
+                return;
+            }
+            // Link fixo da diretoria (somente leitura): responde antes do bloqueio por e-mail; sem publicação = 404
+            if (modoDiretoria != ModoLinkDiretoria.Desligado && resto.StartsWithSegments("/d", out var restoD))
+            {
+                await LinkDiretoriaAsync(ctx, restoD, modoDiretoria, caminho, fonte, dados);
                 return;
             }
             var ehApi = resto.StartsWithSegments("/api", out var restoApi);
@@ -94,6 +102,50 @@ public static class FerramentaPrivada
             ctx.Response.ContentType = Tipos.TryGetContentType(arquivo, out var tipo) ? tipo : "application/octet-stream";
             await fonte.EnviarAsync(ctx, arquivo);
         });
+    }
+
+    /// <summary>
+    /// <c>{caminho}/d/{token}</c> (página) e <c>{caminho}/d/{token}/dados.json</c> (conteúdo publicado pelo Planning Lab em
+    /// <c>publicacoes/{token}.json</c>). Só leitura; o dono publica e desliga pela API do histórico.
+    /// </summary>
+    private static async Task LinkDiretoriaAsync(HttpContext ctx, PathString resto, ModoLinkDiretoria modo, string caminho, IFonteArquivos fonte, IArmazemDados dados)
+    {
+        var r = ctx.Response;
+        var pub = AcessoPrivado.LerPublicacao(resto.Value);
+        if (pub is null || !(HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)))
+        {
+            r.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        if (modo == ModoLinkDiretoria.Login && ctx.User.Identity?.IsAuthenticated != true)
+        {
+            if (pub.Dados) { r.StatusCode = StatusCodes.Status401Unauthorized; return; }
+            r.Redirect("/login?retorno=" + Uri.EscapeDataString(caminho + "/d/" + pub.Token));
+            return;
+        }
+        r.Headers.CacheControl = "no-store";
+        r.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        r.Headers["Referrer-Policy"] = "no-referrer";
+        r.Headers["X-Content-Type-Options"] = "nosniff";
+        r.Headers["X-Frame-Options"] = "DENY";
+        if (pub.Dados)
+        {
+            var s = await dados.AbrirAsync(pub.Arquivo, ctx.RequestAborted);
+            if (s is null) { r.StatusCode = StatusCodes.Status404NotFound; return; }
+            r.ContentType = "application/json";
+            if (HttpMethods.IsHead(ctx.Request.Method)) { await s.DisposeAsync(); return; }
+            await using (s) await s.CopyToAsync(r.Body, ctx.RequestAborted);
+            return;
+        }
+        if (!await dados.ExisteAsync(pub.Arquivo, ctx.RequestAborted))
+        {
+            r.StatusCode = StatusCodes.Status404NotFound; // link desligado ou nunca publicado: não revela que o caminho existe
+            return;
+        }
+        r.Headers["Content-Security-Policy"] = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+        r.ContentType = "text/html; charset=utf-8";
+        ctx.Request.Headers.IfNoneMatch = default; // sempre devolve a página inteira
+        await fonte.EnviarAsync(ctx, "diretoria.html");
     }
 
     private static FileExtensionContentTypeProvider CriarTipos()
