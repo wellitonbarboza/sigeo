@@ -67,12 +67,6 @@ function referencia(e) {
   if (!x) return { ef, info: { erro: "o estudo de referência não está mais na lista" } };
   const R = itensDaReferencia(x, ref.alt | 0), it = R.itens.find(i => i.k === ref.item);
   const info = { estudo: x.nome, opcao: R.opcoes[ref.alt | 0]?.rot, item: it, aplicado: [] };
-  if (it && ref.alvo && ef.fixos?.[ref.alvo]) {
-    const f = ef.fixos[ref.alvo];
-    if (f.montagem) { f.si = it.ini; f.sf = it.fim; info.aplicado.push("montagem da " + rotK(ef, ref.alvo) + ": " + fdi(it.ini) + " a " + fdi(it.fim)); }
-    else { f.lib = it.fim; info.aplicado.push("liberação da " + rotK(ef, ref.alvo) + " em " + fdi(it.fim)); }
-    f.origem = "Planning: " + x.nome + " · " + (info.opcao || "");
-  }
   if (ref.usarCal && R.fer?.length) { const s = new Set(ef.cal.feriados); R.fer.forEach(d => s.add(d)); ef.cal.feriados = [...s].sort(); info.aplicado.push("feriados do cenário (" + R.fer.length + ")"); }
   if (ref.usarRitmo && it?.pavSem) { ef.recursos.montagem.modo = "pav"; ef.recursos.montagem.pavSem = +it.pavSem.toFixed(3); info.aplicado.push("ritmo de " + nf(it.pavSem, 2) + " pav/semana"); }
   if (R.erro) info.erro = R.erro;
@@ -248,7 +242,7 @@ function painelReferencia() {
   const est = lista.filter(l => l.est.tipo !== "reverso").map(l => l.est);
   const sE = el("select", {}, el("option", { value: "" }, "— nenhum (só os dados deste estudo) —"), ...est.map(x => el("option", { value: x.id }, x.nome + (x.tipo === "plano" ? " (planejamento completo)" : ""))));
   sE.value = ref.estudo || ""; sE.onchange = () => { ref.estudo = sE.value || null; ref.alt = 0; ref.item = null; mudouRv(); };
-  const box = el("section", { class: "panel" }, el("header", {}, el("h2", {}, "Cenário de referência do Planning"), el("span", { class: "mut" }, "datas, calendário e ritmo que vêm de um estudo do Planning Lab")),
+  const box = el("section", { class: "panel" }, el("header", {}, el("h2", {}, "Cenário de referência do Planning"), el("span", { class: "mut" }, "só calendário e ritmo: os estudos do Planning são da Quadra C, que não entra aqui; nenhuma data de torre é trazida")),
     el("div", { class: "rv-form" }, el("label", {}, "Estudo", sE)));
   const x = est.find(z => z.id === ref.estudo);
   if (x) {
@@ -259,18 +253,15 @@ function painelReferencia() {
     const sI = el("select", {}, el("option", { value: "" }, "— escolha a etapa ou atividade —"), ...itens.map(i => el("option", { value: i.k }, i.rot + " · " + fdi(i.ini) + " a " + fdi(i.fim))));
     sI.value = ref.item || ""; sI.onchange = () => { ref.item = sI.value || null; mudouRv(); };
     filtro.oninput = () => { rvUI.busca = filtro.value; const v = sI.value; sI.replaceChildren(sI.options[0], ...R.itens.filter(i => i.rot.toLowerCase().includes(filtro.value.toLowerCase())).slice(0, 400).map(i => el("option", { value: i.k, selected: i.k === v }, i.rot + " · " + fdi(i.ini) + " a " + fdi(i.fim)))); };
-    const alvos = Object.entries(e.fixos || {});
-    const sT = el("select", {}, el("option", { value: "" }, "— não aplicar datas —"), ...alvos.map(([k, f]) => el("option", { value: k }, rotK(e, k) + (f.montagem ? " — montagem (início e fim)" : " — liberação para a fundação"))));
-    sT.value = ref.alvo || ""; sT.onchange = () => { ref.alvo = sT.value || null; mudouRv(); };
     const chk = (k, rot) => { const c = el("input", { type: "checkbox" }); c.checked = !!ref[k]; c.onchange = () => { ref[k] = c.checked; mudouRv(); }; return el("label", {}, c, rot); };
-    box.append(el("div", { class: "rv-form" }, el("label", {}, x.tipo === "plano" ? "Versão" : "Alternativa", sA), el("label", {}, "Filtro", filtro), el("label", {}, "Etapa/atividade", sI), el("label", {}, "Aplicar em", sT)),
+    box.append(el("div", { class: "rv-form" }, el("label", {}, x.tipo === "plano" ? "Versão" : "Alternativa", sA), el("label", {}, "Filtro", filtro), el("label", {}, "Etapa de onde vem o ritmo", sI)),
       el("div", { class: "cfg", style: "margin-top:6px" }, chk("usarCal", "somar os feriados do cenário ao calendário"), chk("usarRitmo", "usar o ritmo da etapa na montagem (pav/semana)")));
     if (R.erro) box.append(el("p", { class: "d-pior" }, "Não foi possível ler o estudo: " + R.erro));
   }
   const inf = RV?.info;
   if (inf?.erro) box.append(el("p", { class: "d-pior" }, inf.erro));
   else if (inf?.aplicado?.length) box.append(el("p", { class: "rv-ref" }, el("b", {}, "Em uso: "), inf.estudo + " · " + (inf.opcao || "") + " — " + inf.aplicado.join("; ") + "."));
-  else box.append(el("p", { class: "mut", style: "margin:6px 0 0" }, "Sem referência: vale a Torre A da Quadra A em montagem até " + fdi(e.fixos?.["A|A"]?.sf) + " (PDF de 08/12)."));
+  else box.append(el("p", { class: "mut", style: "margin:6px 0 0" }, "Sem referência: calendário e ritmo deste estudo. Torre A da Quadra A em montagem até " + fdi(e.fixos?.["A|A"]?.sf) + " (PDF de 08/12)."));
   return box;
 }
 

@@ -91,9 +91,9 @@ Fundação e estrutura por quadra, de trás para frente: metas de fim da montage
   prioridade: menor custo, menos contratações ou menos gruas; depois enxuga), gargalo, sensibilidade (−10%) e custos.
   Conferido com o estudo R13 (Python): R 21/11/2030, S1 01/12/2028, S2 15/10/2029, S3 11/10/2029 — iguais, com picos e estoque.
 - `reverso-tela.js`: abas Metas e resultado · Rendimentos · Quadras e calendário · Cenários e custos · Link da diretoria.
-- **Cenário de referência do Planning** (`estudo.ref`): escolhe um estudo do Planning Lab (simulador: alternativa → torre ›
-  etapa; planejamento completo: versão → atividade) e aplica as datas numa torre com data fixa (montagem início/fim ou liberação),
-  opcionalmente soma os feriados e usa o ritmo da etapa (pav/semana). Não altera o estudo de referência.
+- **Cenário de referência do Planning** (`estudo.ref`): os estudos do Planning são da Quadra C, que não faz parte deste
+  estudo (sem as etapas de fundação e estrutura discutidas). Por isso a referência traz só o calendário (soma os feriados) e,
+  se marcado, o ritmo de uma etapa (pav/semana) para a montagem. Nenhuma data de torre é copiada. Não altera o estudo de origem.
 - Custos (fase 2): critério do R13 — custo adicional ao parque existente (gruas e equipes acima de 11, mobilizações, Petry
   R$ 12/m, guindaste da Guaracon, hélice E e L) + custo fixo das quadras em estrutura; itens sem preço ficam "a cotar".
 - Link da diretoria: `diretoria.html` + `publicacoes/{token}.json` no histórico privado; servido pelo SIGEO em
