@@ -5,7 +5,7 @@ escondido do SIGEO (`/x/planninglab`), visível só para o e-mail liberado. Ver 
 
 ## Publicar
 ```bash
-cd tools/simulador && zip -q ../../planninglab_simulador.zip index.html manifest.webmanifest icone.svg reverso-motor.js reverso-tela.js diretoria.html sementes.json *.json
+cd tools/simulador && zip -q ../../planninglab_simulador.zip index.html manifest.webmanifest icone.svg reverso-motor.js reverso-tela.js etapas-motor.js etapas-tela.js diretoria.html sementes.json *.json
 # no Cloud Shell, com o zip e infra/publicar-planning-lab.sh:
 bash publicar-planning-lab.sh planninglab_simulador.zip      # mantém /x/planninglab
 ```
@@ -99,3 +99,18 @@ Fundação e estrutura por quadra, de trás para frente: metas de fim da montage
 - Link da diretoria: `diretoria.html` + `publicacoes/{token}.json` no histórico privado; servido pelo SIGEO em
   `{caminho}/d/{token}` (ver `docs/FERRAMENTA-PRIVADA.md`). Publicar de novo mantém o link; "Desligar link" apaga a publicação.
 - Semente: `Ecoparque_Quadras_Reverso_R01.json` (10 quadras, datas da QA do PDF de 08/12 e da QJ do .xml, cenários R, S1–S3).
+
+## 11/12 — Etapas das torres (estudo tipo `etapas`, depois da montagem)
+- `etapas-motor.js` (`window.Etapas`): tarefas por torre × pavimento × etapa. "Sobe" vai atrás da estrutura (margem = pavimentos
+  acima que já precisam estar montados); cobertura N dias corridos após o último pavimento (padrão 30); "desce" de cima para
+  baixo depois da cobertura; "torre" (fachadas) depois da etapa de que dependem em todos os pavimentos. Etapas do mesmo grupo
+  correm juntas; o grupo seguinte espera todas. Equipes em grupo único por disciplina (passam de torre e de quadra), sem limite
+  por pavimento. Busca reversa: aumenta as disciplinas que mais esperam nas quadras atrasadas até cumprir as entregas e depois
+  enxuga. Duração por tipologia: aptos/pav ÷ 8 (editável por tipologia + aptos/pav); fachadas pela altura (pav ÷ 15).
+- Entrada: data de cada pavimento montado (`pavDias`, novo no `reverso-motor.js`) de um cenário escolhido do estudo de fundação
+  e estrutura; modelo de etapas copiado de um cenário do Planning (C10); torres de exceção (Quadra C · Torre A) seguem um
+  cenário do Planning com as datas reais lançadas lá — o motor não as altera, só soma as equipes delas no histograma.
+- Tipologia/pavimentos/aptos por torre: aba Quadras e calendário do estudo de fundação e estrutura (`quadras[].torresCfg`).
+- Link da diretoria (versão 2 do `diretoria.html`): três abas — visão geral por quadra e torre (com régua de data), fundação
+  e estrutura, etapas das torres. A versão 1 (link do planejamento reverso) continua funcionando.
+- Semente `Ecoparque_Quadras_Etapas_R01.json`: entregas C 30/06/27, A 30/06/28, F/B/J 30/12/28; vínculos a escolher.

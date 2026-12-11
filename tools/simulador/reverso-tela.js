@@ -16,7 +16,7 @@ const ordemDeQuadras = e => e.quadras.flatMap(q => q.torres.map(t => q.q + "|" +
 // ---------------------------------------------------------------- modo e abertura
 function modoReverso(on) {
   $("#reverso").hidden = !on;
-  if (on) { $("#plano").hidden = true; document.querySelector(".wrap > .grid").hidden = true; $("#alts").hidden = true; document.querySelector(".top > p").hidden = true; $("#tituloModo").textContent = "· planejamento reverso"; }
+  if (on) { $("#etapasT") && ($("#etapasT").hidden = true); $("#plano").hidden = true; document.querySelector(".wrap > .grid").hidden = true; $("#alts").hidden = true; document.querySelector(".top > p").hidden = true; $("#tituloModo").textContent = "· planejamento reverso"; }
 }
 function abrirReverso(e) {
   estudo = e; e.ordem = ordemDeQuadras(e);
@@ -75,11 +75,20 @@ function referencia(e) {
 const rotK = (e, k) => { const [q, t] = k.split("|"); return "Torre " + t + " da " + (e.quadras.find(x => x.q === q)?.nome || "Quadra " + q); };
 
 // ---------------------------------------------------------------- cálculo
-function simCenario(c) {
-  const { ef } = referencia(estudo);
+function simCenarioDe(e, c) {
+  const { ef } = referencia(e);
   ef.recursos = copia(c.recursos); if (c.jPlano != null) ef.jPlano = c.jPlano;
   if (c.metas) ef.quadras.forEach(q => q.meta = c.metas[q.q] ?? null);
-  return { ef, r: Rv.simular(ef, c.ov || {}) };
+  const r = Rv.simular(ef, c.ov || {});
+  return { ef, r, b: { r, ov: r.p, cumpre: Rv.atraso(ef, r) === 0, vars: [] } };
+}
+const simCenario = c => simCenarioDe(estudo, c);
+// resultado atual (metas + busca) de um estudo de fundação e estrutura qualquer
+function resultadoReverso(e) {
+  const { ef } = referencia(e);
+  const temLivre = Rv.variaveis(ef).length > 0, temMeta = ef.quadras.some(q => q.meta) || !!ef.metaGeral;
+  const b = temLivre && temMeta ? Rv.buscar(ef) : (() => { const r = Rv.simular(ef); return { ov: r.p, r, cumpre: Rv.atraso(ef, r) === 0, vars: [] }; })();
+  return { ef, r: b.r, b };
 }
 function recalcReverso(salvar = true) {
   const e = estudo, { ef, info } = referencia(e);
@@ -382,6 +391,14 @@ function abaQuadras(C) {
     td((() => { const c = el("input", { type: "checkbox" }); c.checked = !!q.infraFeita; c.onchange = () => { q.infraFeita = c.checked; mudouRv(); }; return c; })())));
   C.append(el("section", { class: "panel" }, el("header", {}, el("h2", {}, "Quadras e tipologias"), el("span", { class: "mut" }, "cravação em dias úteis a " + e.mBase + " m/dia por torre (relatório de fundações R01); hélice em dias úteis por torre; vazio = sem hélice")),
     el("div", { class: "scroll" }, tabela(["Quadra", "Tipologia", "Pav", "Aptos/pav", "Aptos/torre", "Torres", "Cravação du", "Hélice du", "Infra pronta"], lq))));
+  const lt = e.quadras.flatMap(q => q.torres.map(t => {
+    const o = (q.torresCfg ??= {})[t] ??= {};
+    const inp = (k, ph, w, tipo = "number") => { const i = el("input", { type: tipo, value: o[k] ?? "", placeholder: ph, style: "width:" + w }); i.onchange = () => { if (i.value === "") delete o[k]; else o[k] = tipo === "number" ? +i.value : i.value; if (!Object.keys(o).length) delete q.torresCfg[t]; mudouRv(); }; return i; };
+    return el("tr", { class: Object.keys(o).length ? "rv-novo" : "" }, td(q.nome), td("Torre " + t), td(inp("tip", q.tip, "90px", "text")), td(inp("pav", q.pav, "54px"), "r"), td(inp("appav", q.appav, "54px"), "r"),
+      td(nf((o.pav || q.pav) * (o.appav || q.appav)), "r mono"));
+  }));
+  C.append(el("section", { class: "panel", style: "margin-top:14px" }, el("header", {}, el("h2", {}, "Torres"), el("span", { class: "mut" }, "vazio = igual à quadra; preencha só a torre que for diferente (tipologia, pavimentos, apartamentos por pavimento)")),
+    el("div", { class: "scroll", style: "max-height:420px" }, tabela(["Quadra", "Torre", "Tipologia", "Pav", "Aptos/pav", "Aptos"], lt))));
   const fx = Object.entries(e.fixos || {}).map(([k, f]) => el("tr", {}, td(rotK(e, k)), ...["ei", "ef", "ri", "rf", "lib", "si", "sf"].map(c => td(campo(f, c, { tipo: "date" }))), td(f.origem || "", "mut")));
   C.append(el("section", { class: "panel", style: "margin-top:14px" }, el("header", {}, el("h2", {}, "Datas fixas (em execução ou de cronograma)"), el("span", { class: "mut" }, "estacas, radier, liberação e montagem; o cenário de referência pode substituir a da Torre A"),
     (() => { const c = el("input", { type: "checkbox" }); c.checked = e.jPlano !== false; c.onchange = () => { e.jPlano = c.checked; mudouRv(); }; return el("label", { class: "mut", style: "margin-left:auto" }, c, " usar o cronograma da Quadra J"); })()),

@@ -82,7 +82,9 @@
     let last = ini0, nEst = 0;
     for (const k of est.ordem) {
       const [q, t] = k.split("|"), Qd = Q[q];
-      const d = { k, q, t, ap: Qd.ap, pav: Qd.pav, appav: Qd.appav, g20: Qd.pav > 15, done: 0, logw: {} };
+      const ov = Qd.torresCfg?.[t] || {};                                          // torre com dado diferente da quadra
+      const pav = ov.pav || Qd.pav, appav = ov.appav || Qd.appav, ap = ov.pav || ov.appav ? pav * appav : Qd.ap;
+      const d = { k, q, t, ap, pav, appav, tip: ov.tip || Qd.tip, g20: pav > 15, done: 0, logw: {}, pavDias: [] };
       const fx = est.fixos?.[k];
       if (fx && !(fx.planoJ && !p.jPlano)) {
         for (const c of ["ei", "ef", "ri", "rf", "lib", "si", "sf"]) d[c] = num(fx[c]);
@@ -146,6 +148,7 @@
         for (const k of ativos) {
           const d = T[k], x = Math.min(ritmo(d), d.ap - d.done, stock);
           d.done += x; stock -= x; used += x; d.logw[semana(d0)] = d.done;
+          while (d.pavDias.length < d.pav && d.done >= (d.pavDias.length + 1) * (d.ap / d.pav) - 1e-6) d.pavDias.push(d0);
         }
         for (const k of ativos.slice()) {
           const d = T[k];
@@ -174,6 +177,12 @@
       const meta = num(q.meta), fim = mx("sf");
       return { q: q.q, nome: q.nome, infra: INF[q.q] || null, ei: mn("ei"), ef: mx("ef"), si: mn("si"), sf: fim, meta, folga: meta != null && fim != null ? meta - fim : null, ok: meta == null || (fim != null && fim <= meta) };
     });
+    // montagem fixa (em execução): pavimentos distribuídos por igual nos dias úteis entre início e fim
+    for (const d of fixosM) {
+      if (d.si == null || d.sf == null) continue;
+      const dias = []; for (let x = d.si; x <= d.sf; x++) if (C.obra(x)) dias.push(x);
+      d.pavDias = Array.from({ length: d.pav }, (_, i) => dias[Math.min(dias.length - 1, Math.ceil((i + 1) * dias.length / d.pav) - 1)] ?? d.sf);
+    }
     const fins = Object.values(T).map(d => d.sf).filter(x => x != null);
     const fim = fins.length ? Math.max(...fins) : null;
     const incompleto = Object.values(T).some(d => d.sf == null);

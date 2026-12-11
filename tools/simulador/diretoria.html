@@ -30,9 +30,21 @@ td { padding: 5px 8px; border-bottom: 1px solid var(--rule); } td.r, th.r { text
 tr.vig td { background: #e3efe9; font-weight: 600; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .ok { background: #dfeaf6; color: var(--ok); } .wa { background: #f6ead4; color: var(--warn); } .da { background: #f6dedc; color: var(--bad); }
-.lob { overflow-x: auto; }
+.lob { overflow-x: auto; } .lob td { white-space: nowrap; padding-top: 3px; padding-bottom: 3px; }
 .msg { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 30px; text-align: center; }
+.abas { display: flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; }
+.abas button { border: 1px solid var(--rule2); background: var(--sheet); border-radius: 18px; padding: 7px 14px; font: 600 13px var(--f-body); cursor: pointer; color: var(--ink2); }
+.abas button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.qd { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.qc { border: 1px solid var(--rule); border-radius: 8px; padding: 9px 10px; }
+.qc h3 { margin: 0; font: 600 14px var(--f-disp); display: flex; justify-content: space-between; gap: 6px; } .qc h3 span { font: 400 11.5px var(--f-body); color: var(--mut); }
+.tw { display: flex; gap: 3px; margin: 8px 0 6px; } .tw div { flex: 1; height: 52px; border-radius: 4px; position: relative; background: #ecebe6; overflow: hidden; }
+.tw div i { position: absolute; left: 0; right: 0; bottom: 0; } .tw div b { position: absolute; top: 2px; left: 0; right: 0; text-align: center; font-size: 10px; z-index: 2; }
+.ln { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); }
+.lg { display: inline-flex; align-items: center; gap: 4px; margin: 0 12px 4px 0; font-size: 12px; } .lg i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.data { display: flex; gap: 10px; align-items: center; font-size: 12.5px; margin: 6px 0 10px; } .data input[type=range] { flex: 1; }
 @media print {
+  .abas { display: none; } section.aba { display: block !important; page-break-before: always; }
   @page { size: A4 landscape; margin: 10mm; }
   body { background: #fff; font-size: 11px; } .btn { display: none; } .wrap { max-width: none; padding: 0; }
   .panel { border-color: #ccc; } .lob svg { min-width: 0 !important; }
@@ -71,30 +83,102 @@ tr.vig td { background: #e3efe9; font-weight: 600; }
     return document.importNode(raiz, true);
   }
   const tab = (cab, linhas, rcols = []) => el("table", {}, el("thead", {}, el("tr", {}, cab.map((c, i) => el("th", { class: rcols.includes(i) ? "r" : "" }, c)))), el("tbody", {}, linhas));
-  document.title = d.titulo + " — diretoria";
-  app.replaceChildren(...[
-    el("header", { class: "top" }, el("h1", {}, d.titulo), el("span", { class: "tag" }, d.cenario),
-      el("span", { class: "mut" }, "Atualizado em " + new Date(d.publicado).toLocaleString("pt-BR") + " · somente leitura"),
-      (() => { const b = el("button", { class: "btn" }, "Baixar PDF"); b.onclick = () => print(); return b; })()),
-    el("div", { class: "kpis" }, d.kpis.map(k => el("div", { class: "kpi" }, el("span", {}, k.rot), el("b", {}, k.val)))),
-    el("section", { class: "panel" }, el("h2", {}, "Marcos por quadra"),
-      tab(["Quadra", "Infra e canteiro", "Estacas", "Início da montagem", "Fim da montagem", "Meta", "Situação"], d.marcos.map(m => el("tr", {},
-        el("td", {}, el("b", {}, m.quadra)), el("td", {}, m.infra), el("td", {}, m.estacas), el("td", { class: "n" }, m.inicio), el("td", { class: "n" }, el("b", {}, m.fim)), el("td", { class: "n" }, m.meta),
-        el("td", {}, !m.temMeta ? "" : m.ok ? pill("no prazo · +" + m.folga + " d", "ok") : pill("atrasa " + Math.abs(m.folga ?? 0) + " d", "da")))))),
-    el("div", { class: "duas" },
-      el("section", { class: "panel" }, el("h2", {}, "Decisões pendentes"),
-        d.decisoes.length ? tab(["Decisão", "Até", "Responsável"], d.decisoes.map(x => el("tr", {}, el("td", {}, x.t), el("td", { class: "n" }, fd(x.ate)), el("td", {}, x.dono || "")))) : el("p", { class: "mut" }, "Nenhuma.")),
+  const svgBox = txt => { const b = el("div", { class: "lob" }); const s = svgSeguro(txt); if (s) b.append(s); return b; };
+  const folgaPill = (m) => !m.temMeta ? "" : m.ok ? pill("no prazo · +" + m.folga + " d", "ok") : pill("atrasa " + Math.abs(m.folga ?? 0) + " d", "da");
+  const decis = lst => el("section", { class: "panel" }, el("h2", {}, "Decisões pendentes"),
+    lst.length ? tab(["Decisão", "Até", "Responsável"], lst.map(x => el("tr", {}, el("td", {}, x.t), el("td", { class: "n" }, fd(x.ate)), el("td", {}, x.dono || "")))) : el("p", { class: "mut" }, "Nenhuma."));
+  const cenTab = cs => el("section", { class: "panel" }, el("h2", {}, "Cenários avaliados"),
+    tab(["Cenário", "Recursos", "Término", "Metas"].concat(cs.some(c => c.custo != null) ? ["Custo adicional"] : []), cs.map(c => el("tr", { class: c.vigente ? "vig" : "" },
+      el("td", {}, c.nome + (c.vigente ? " (vigente)" : "")), el("td", { class: "mut" }, c.resumo), el("td", { class: "n" }, fd(c.fim)), el("td", {}, c.metas), c.custo != null ? el("td", { class: "r n" }, brl(c.custo)) : null))));
+  // fundação e estrutura (formato do link próprio do planejamento reverso)
+  function fundacao(f, comCenarios) {
+    return [
+      el("div", { class: "kpis" }, f.kpis.map(k => el("div", { class: "kpi" }, el("span", {}, k.rot), el("b", {}, k.val)))),
+      el("section", { class: "panel" }, el("h2", {}, "Marcos por quadra"),
+        tab(["Quadra", "Infra e canteiro", "Estacas", "Início da montagem", "Fim da montagem", "Meta", "Situação"], f.marcos.map(m => el("tr", {},
+          el("td", {}, el("b", {}, m.quadra)), el("td", {}, m.infra), el("td", {}, m.estacas), el("td", { class: "n" }, m.inicio), el("td", { class: "n" }, el("b", {}, m.fim)), el("td", { class: "n" }, m.meta), el("td", {}, folgaPill(m)))))),
       el("section", { class: "panel" }, el("h2", {}, "O que aumentar ou contratar"),
-        tab(["Recurso", "Hoje", "Necessário", "Entrar até", "Situação"], d.necessidades.map(n => el("tr", {}, el("td", {}, n.rot), el("td", { class: "r n" }, n.hoje), el("td", { class: "r n" }, el("b", {}, n.nec)), el("td", { class: "n" }, n.entra), el("td", {}, pill(n.sit, n.cls)))), [1, 2]))),
-    el("section", { class: "panel" }, el("h2", {}, "Cenários avaliados"),
-      tab(["Cenário", "Recursos", "Término", "Metas"].concat(d.cenarios.some(c => c.custo != null) ? ["Custo adicional"] : []), d.cenarios.map(c => el("tr", { class: c.vigente ? "vig" : "" },
-        el("td", {}, c.nome + (c.vigente ? " (vigente)" : "")), el("td", { class: "mut" }, c.resumo), el("td", { class: "n" }, fd(c.fim)), el("td", {}, c.metas), c.custo != null ? el("td", { class: "r n" }, brl(c.custo)) : null)))),
-    el("section", { class: "panel" }, el("h2", {}, "Linha de balanço"), (() => { const b = el("div", { class: "lob" }); const s = svgSeguro(d.lob); if (s) b.append(s); return b; })()),
-    d.custos ? el("section", { class: "panel" }, el("h2", {}, "Custos do cenário"),
-      el("p", { class: "mut" }, "Custo adicional ao parque existente: " + brl(d.custos.adicional) + " · custo fixo das quadras em estrutura: " + brl(d.custos.fixo)),
-      tab(["Grupo", "Item", "Qtd", "Unidade", "Total"], d.custos.itens.map(x => el("tr", {}, el("td", { class: "mut" }, x.grupo), el("td", {}, x.rot), el("td", { class: "r n" }, (x.qtd || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })), el("td", { class: "mut" }, x.un), el("td", { class: "r n" }, brl(x.total)))), [2, 4])) : null,
-    el("p", { class: "mut", style: "font-size:12px" }, "Partida da simulação: " + fd(d.base) + ". Calendário de obra com feriados, férias coletivas e dias de chuva; fábrica de segunda a sexta.")
-  ].filter(Boolean));
+        tab(["Recurso", "Hoje", "Necessário", "Entrar até", "Situação"], f.necessidades.map(n => el("tr", {}, el("td", {}, n.rot), el("td", { class: "r n" }, n.hoje), el("td", { class: "r n" }, el("b", {}, n.nec)), el("td", { class: "n" }, n.entra), el("td", {}, pill(n.sit, n.cls)))), [1, 2])),
+      comCenarios ? cenTab(comCenarios) : null,
+      el("section", { class: "panel" }, el("h2", {}, "Linha de balanço"), svgBox(f.lob)),
+      f.custos ? el("section", { class: "panel" }, el("h2", {}, "Custos do cenário"),
+        el("p", { class: "mut" }, "Custo adicional ao parque existente: " + brl(f.custos.adicional) + " · custo fixo das quadras em estrutura: " + brl(f.custos.fixo)),
+        tab(["Grupo", "Item", "Qtd", "Unidade", "Total"], f.custos.itens.map(x => el("tr", {}, el("td", { class: "mut" }, x.grupo), el("td", {}, x.rot), el("td", { class: "r n" }, (x.qtd || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })), el("td", { class: "mut" }, x.un), el("td", { class: "r n" }, brl(x.total)))), [2, 4])) : null,
+    ].filter(Boolean);
+  }
+  const cab = (sub) => el("header", { class: "top" }, el("h1", {}, d.titulo), el("span", { class: "tag" }, d.cenario),
+    el("span", { class: "mut" }, "Atualizado em " + new Date(d.publicado).toLocaleString("pt-BR") + " · somente leitura"),
+    (() => { const b = el("button", { class: "btn" }, "Baixar PDF"); b.onclick = () => print(); return b; })());
+  const rodape = el("p", { class: "mut", style: "font-size:12px" }, "Partida da simulação: " + fd(d.base) + ". Calendário de obra com feriados, férias coletivas e dias de chuva; fábrica de segunda a sexta.");
+  if (d.v !== 2) {
+    app.replaceChildren(...[cab(), el("div", { class: "kpis" }, d.kpis.map(k => el("div", { class: "kpi" }, el("span", {}, k.rot), el("b", {}, k.val)))),
+      ...fundacao({ kpis: [], marcos: d.marcos, necessidades: d.necessidades, lob: d.lob, custos: d.custos }, d.cenarios).slice(1), decis(d.decisoes), rodape].filter(Boolean));
+    return;
+  }
+  // ---------------- versão 2: visão geral + fundação e estrutura + etapas das torres
+  const COR = { ag: ["#e3e1da", "Aguardando"], fu: ["#E69F00", "Fundação"], ra: ["#0072B2", "Radier"], mo: ["#009E73", "Montagem"], ci: ["#56B4E9", "Instalações e cinza (sobem)"], co: ["#555555", "Cobertura"], ac: ["#CC79A7", "Acabamentos (descem)"], en: ["#1c2321", "Concluída"] };
+  const N = s => s ? Date.parse(s + "T00:00:00Z") / 864e5 : null;
+  function fase(t, x) {
+    const v = k => N(t[k]);
+    if (v("fim") != null && x >= v("fim")) return ["en", 1];
+    if (v("cob") != null && x >= v("cob")) return ["ac", 1];
+    if (v("sf") != null && x > v("sf")) return [v("cob") != null && x >= v("cob") - 30 ? "co" : "ci", 1];
+    if (v("si") != null && x >= v("si")) return ["mo", (x - v("si")) / Math.max(1, v("sf") - v("si"))];
+    if (t.excecao) return [v("cob") != null && x < v("cob") ? "ci" : "ag", 1];
+    if (v("ri") != null && x >= v("ri")) return ["ra", 0.06];
+    if (v("ei") != null && x >= v("ei")) return ["fu", 0.04];
+    return ["ag", 0];
+  }
+  const xs = d.geral.flatMap(q => q.torres.flatMap(t => [N(t.ei), N(t.fim), N(t.sf)])).filter(v => v != null);
+  const xMin = Math.min(N(d.base), ...xs), xMax = Math.max(...xs);
+  let xSel = Math.max(xMin, Math.min(xMax, Math.round(Date.now() / 864e5)));
+  const cartoes = el("div", { class: "qd" });
+  const desenha = () => cartoes.replaceChildren(...d.geral.map(q => el("div", { class: "qc" },
+    el("h3", {}, q.nome + (q.excecao ? " · exceção" : ""), el("span", {}, q.torres.length + "×" + (q.torres[0]?.pav || "") + " pav · " + (q.tip || ""))),
+    el("div", { class: "tw" }, q.torres.map(t => { const [f, p] = fase(t, xSel); return el("div", { title: "Torre " + t.t + " · " + COR[f][1] }, el("b", {}, t.t), (() => { const i = el("i"); i.style.height = Math.max(5, Math.min(1, p) * 100) + "%"; i.style.background = COR[f][0]; return i; })()); })),
+    el("div", { class: "ln" }, el("span", {}, "Fim da montagem"), el("b", {}, fd(q.torres.map(t => t.sf).filter(Boolean).sort().pop()))),
+    el("div", { class: "ln" }, el("span", {}, "Entrega prevista"), el("b", {}, fd(q.fim))),
+    el("div", { class: "ln" }, el("span", {}, "Meta de entrega"), el("b", {}, fd(q.meta))),
+    el("div", { class: "ln", style: "margin-top:4px" }, q.meta ? (q.ok ? pill("no prazo · +" + q.folga + " d", "ok") : pill("atrasa " + Math.abs(q.folga ?? 0) + " d", "da")) : q.excecao ? pill("segue o Planning", "ok") : el("span", { class: "mut" }, "sem meta")))));
+  const rot = el("b", {}, fd(new Date(xSel * 864e5).toISOString().slice(0, 10)));
+  const rng = el("input", { type: "range", min: xMin, max: xMax, value: xSel, step: 7 }); rng.oninput = () => { xSel = +rng.value; rot.textContent = fd(new Date(xSel * 864e5).toISOString().slice(0, 10)); desenha(); };
+  desenha();
+  // linha do tempo por torre
+  const W = 760, X = v => (v - xMin) / Math.max(1, xMax - xMin) * W;
+  const NS = "http://www.w3.org/2000/svg", sv = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
+  const barra = t => { const s = sv("svg", { width: W, height: 14 }); const seg = (a, b, c, h = 10, y = 2) => { if (a == null || b == null) return; s.append(sv("rect", { x: X(a), y, width: Math.max(1.5, X(b) - X(a)), height: h, fill: c, rx: 2 })); };
+    seg(N(t.ei), N(t.ef), COR.fu[0]); seg(N(t.ri), N(t.rf), COR.ra[0]); seg(N(t.si), N(t.sf), COR.mo[0]);
+    if (t.cinza) seg(t.si ? N(t.si) + 21 : N(t.cob) - 120, N(t.cinza), COR.ci[0], 4, 8);
+    if (t.cob) seg(N(t.cob) - 30, N(t.cob), COR.co[0], 4, 0);
+    if (t.acab || t.fim) seg(N(t.cob), N(t.fim), COR.ac[0]);
+    return s; };
+  const anos = el("div", { style: "position:relative;height:14px;width:" + W + "px" });
+  for (let y = new Date(xMin * 864e5).getUTCFullYear() + 1; y <= new Date(xMax * 864e5).getUTCFullYear(); y++) { const s = el("span", { style: "position:absolute;font-size:11px;left:" + X(Date.UTC(y, 0, 1) / 864e5) + "px" }, String(y)); anos.append(s); }
+  const linhas = d.geral.flatMap(q => q.torres.map((t, i) => { const b = barra(t); if (q.meta) b.append(sv("line", { x1: X(N(q.meta)), x2: X(N(q.meta)), y1: 0, y2: 14, stroke: "#b3261e", "stroke-dasharray": "2 2" }));
+    return el("tr", {}, el("td", {}, i === 0 ? el("b", {}, q.nome) : ""), el("td", {}, "Torre " + t.t), el("td", { class: "mut" }, t.pav + " pav"), el("td", { style: "padding:2px 8px" }, b), el("td", { class: "n" }, fd(t.sf)), el("td", { class: "n" }, fd(t.fim))); }));
+  const legenda = el("div", {}, Object.values(COR).map(([c, t]) => el("span", { class: "lg" }, (() => { const i = el("i"); i.style.background = c; return i; })(), t)));
+  const geral = el("section", { class: "aba" },
+    el("div", { class: "kpis" }, d.kpis.map(k => el("div", { class: "kpi" }, el("span", {}, k.rot), el("b", {}, k.val)))),
+    el("section", { class: "panel" }, el("h2", {}, "Situação por quadra e torre"), el("p", { class: "mut", style: "margin:0" }, "Altura da barra = pavimentos montados; cor = fase da torre na data escolhida."),
+      el("div", { class: "data" }, "Situação em", rot, rng), legenda, cartoes),
+    el("section", { class: "panel" }, el("h2", {}, "Linha do tempo por torre"), el("p", { class: "mut", style: "margin:0 0 6px" }, "Fundação → radier → montagem → instalações e cinza (sobem) → cobertura → acabamentos (descem). Tracejado = meta de entrega."),
+      el("div", { class: "lob" }, tab(["Quadra", "Torre", "", anos, "Fim da montagem", "Entrega prevista"], linhas))),
+    decis(d.decisoes));
+  const E = d.etapas;
+  const selQ = el("select", {}, E.lobs.map((l, i) => el("option", { value: i }, l.nome))); const lobQ = el("div"); const poeLob = () => lobQ.replaceChildren(svgBox(E.lobs[+selQ.value]?.svg)); selQ.onchange = poeLob; poeLob();
+  const etapas = el("section", { class: "aba" },
+    el("div", { class: "kpis" }, E.kpis.map(k => el("div", { class: "kpi" }, el("span", {}, k.rot), el("b", {}, k.val)))),
+    el("section", { class: "panel" }, el("h2", {}, "Entregas por quadra"),
+      tab(["Quadra", "Cobertura pronta", "Fim da cinza", "Fim dos acabamentos", "Entrega prevista", "Meta", "Situação"], E.entregas.map(m => el("tr", {}, el("td", {}, el("b", {}, m.nome + (m.excecao ? " · exceção" : ""))), el("td", { class: "n" }, m.cob), el("td", { class: "n" }, m.cinza), el("td", { class: "n" }, m.acab), el("td", { class: "n" }, el("b", {}, m.fim)), el("td", { class: "n" }, m.meta), el("td", {}, m.excecao ? pill("segue o Planning", "ok") : folgaPill(m)))))),
+    el("section", { class: "panel" }, el("h2", {}, "Equipes por disciplina"), el("p", { class: "mut", style: "margin:0 0 6px" }, "Equipes em grupo único, passando de torre em torre e de quadra em quadra. Pico em uso inclui as torres de exceção."),
+      tab(["Disciplina", "Pessoas/equipe", "Equipes", "Pico em uso", "Entrar em", "Sair em"], E.disciplinas.map(x => el("tr", {}, el("td", {}, x.nome), el("td", { class: "r n" }, x.pessoas), el("td", { class: "r n" }, el("b", {}, x.equipes)), el("td", { class: "r n" }, x.pico), el("td", { class: "n" }, (x.entra || "—").split("-").reverse().join("/")), el("td", { class: "n" }, (x.sai || "—").split("-").reverse().join("/")))), [1, 2, 3])),
+    el("section", { class: "panel" }, el("h2", {}, "Equipes em uso por mês"), svgBox(E.hist)),
+    el("section", { class: "panel" }, el("h2", {}, "Linha de balanço por pavimento "), selQ, lobQ));
+  const fund = el("section", { class: "aba" }, ...fundacao(d.fund, d.cenarios));
+  const abas = [["Visão geral — quadras e torres", geral], ["Fundação e estrutura (até a montagem)", fund], ["Etapas das torres (depois da montagem)", etapas]];
+  const bar = el("div", { class: "abas" }, abas.map(([n, sec], i) => { const b = el("button", { class: i === 0 ? "on" : "" }, n); b.onclick = () => { bar.querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on"); abas.forEach(([, s]) => s.style.display = "none"); sec.style.display = ""; }; return b; }));
+  abas.forEach(([, s], i) => { if (i) s.style.display = "none"; });
+  app.replaceChildren(cab(), bar, geral, fund, etapas, rodape);
 })();
 </script>
 </body>
