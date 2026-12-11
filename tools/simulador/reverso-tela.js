@@ -326,6 +326,16 @@ function abaRendimentos(C) {
   esq.append(el("section", { class: "panel" }, el("header", {}, el("h2", {}, "Bate-estacas"), el("span", { class: "mut" }, "rendimento realizado = nominal × eficiência; base da cravação: " + e.mBase + " m/dia"),
     el("button", { class: "btn sm", onclick: () => { R.bate.lista.push(Object.assign(copia(nv), { nome: nv.nome + " " + (R.bate.lista.length + 1) })); mudouRv(); } }, "+ Bate-estaca")),
     tabela(["Equipamento", "m/dia", "Eficiência %", "Guindaste", "Livre a partir de", "Realizado m/dia", ""], lb)));
+  // gruas presas em outras frentes
+  R.gruasOcupadas ??= [];
+  const nomesG = [...R.g15.nomes, ...R.g20.nomes];
+  const lg = R.gruasOcupadas.map((o, i) => el("tr", {},
+    td((() => { const s = el("select", {}, ...nomesG.map(n => el("option", { value: n }, n))); s.value = o.grua; s.onchange = () => { o.grua = s.value; mudouRv(); }; return s; })()),
+    td(campo(o, "rot", { w: "220px" })), td(campo(o, "ate", { tipo: "date" })),
+    td(el("button", { class: "x", title: "excluir", onclick: () => { R.gruasOcupadas.splice(i, 1); mudouRv(); } }, "×"))));
+  esq.append(el("section", { class: "panel" }, el("header", {}, el("h2", {}, "Gruas presas em outras frentes"), el("span", { class: "mut" }, "a grua só entra neste estudo depois da data + desmontagem (" + R.desmob + " du)"),
+    el("button", { class: "btn sm", onclick: () => { R.gruasOcupadas.push({ grua: R.g15.nomes.at(-1), rot: "Outra frente", ate: e.inicio }); mudouRv(); } }, "+ Grua")),
+    lg.length ? tabela(["Grua", "Onde está", "Até"], lg) : el("p", { class: "mut" }, "Nenhuma.")));
   // equipes
   const L = (rot, obj, k, un, opc) => el("tr", {}, td(rot), td(campo(obj, k, Object.assign({ w: "70px" }, opc || {})), "r"), td(un, "mut"));
   esq.append(el("section", { class: "panel" }, el("header", {}, el("h2", {}, "Equipes e prazos")),

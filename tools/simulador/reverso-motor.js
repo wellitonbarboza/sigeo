@@ -124,6 +124,9 @@
     const gr = {}; for (const n of [...n15, ...n20]) gr[n] = start;
     const fixosM = Object.values(T).filter(d => d.fixo);
     for (const d of fixosM) if (d.grua) gr[d.grua] = C.next(d.sf) + Math.floor(R.desmob * 7 / 5);
+    // gruas ainda presas em outra frente (ex.: Quadra C, cobertura da Torre A): só ficam livres após o fim + desmontagem
+    const presas = (R.gruasOcupadas || []).filter(o => o.grua && o.ate && gr[o.grua] != null);
+    for (const o of presas) gr[o.grua] = Math.max(gr[o.grua], C.next(num(o.ate)) + Math.floor(R.desmob * 7 / 5));
     const fab = fabricaDia(est, p, C);
     const ritmo = d => R.montagem.modo === "aptosMes" ? R.montagem.aptosMes / 19.3 * (Q[d.q].fatDT || 1) * p.fMont : d.appav * p.pavSem * p.fMont / 5;
     let stock = 0, prod = 0, d0 = start; const ativos = [], fila = est.ordem.filter(k => !T[k].fixo);
@@ -149,7 +152,7 @@
           if (d.done >= d.ap - 1e-6) { d.sf = d0; ativos.splice(ativos.indexOf(k), 1); gr[d.grua] = C.add(C.next(d0), R.desmob); uso.grua.push({ un: d.grua, a: d.si, b: gr[d.grua], q: d.q, t: d.t, extra: d.gruaExtra, g20: n20.includes(d.grua) }); }
         }
       }
-      const ng = ativos.length + fixosM.filter(d => d.si <= d0 && d0 <= d.sf).length;
+      const ng = ativos.length + fixosM.filter(d => d.si <= d0 && d0 <= d.sf).length + presas.filter(o => d0 <= num(o.ate)).length;
       picoG = Math.max(picoG, ng); picoS = Math.max(picoS, stock);
       const w = semana(d0); let y = W.get(w); if (!y) { y = { w, cap: 0, prod: 0, mont: 0, stock: 0, gruas: 0 }; W.set(w, y); }
       y.cap += cap; y.prod += pr; y.mont += used; y.stock = stock; y.gruas = Math.max(y.gruas, ng);
